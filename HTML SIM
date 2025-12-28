@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NASDAQ 100 Paper Trading Simulator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0a0e1a;
+            color: #e0e6ed;
+            overflow: hidden;
+        }
+        
+        .header {
+            background: #1a2332;
+            padding: 15px 20px;
+            border-bottom: 2px solid #00d4ff;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .logo {
+            font-size: 24px;
+            font-weight: bold;
+            color: #00d4ff;
+        }
+        
+        .warning-banner {
+            background: #ff6b35;
+            color: white;
+            padding: 8px 15px;
+            border-radius: 5px;
+            font-size: 14px;
+            font-weight: bold;
+        }
+        
+        .main-container {
+            display: flex;
+            height: calc(100vh - 70px);
+        }
+        
+        .chart-area {
+            flex: 1;
+            position: relative;
+            background: #0f1621;
+        }
+        
+        #chartCanvas {
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+        
+        .sidebar {
+            width: 320px;
+            background: #1a2332;
+            border-left: 1px solid #2a3441;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .trading-panel {
+            padding: 20px;
+            border-bottom: 1px solid #2a3441;
+        }
+        
+        .price-display {
+            font-size: 32px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        
+        .price-change {
+            font-size: 18px;
+            margin-bottom: 20px;
+        }
+        
+        .positive {
+            color: #00c897;
+        }
+        
+        .negative {
+            color: #ff4757;
+        }
+        
+        .trade-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .btn {
+            padding: 12px;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .btn-buy {
+            background: #00c897;
+            color: white;
+        }
+        
+        .btn-sell {
+            background: #ff4757;
+            color: white;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            opacity: 0.9;
+        }
+        
+        .position-size {
+            width: 100%;
+            padding: 10px;
+            background: #2a3441;
+            border: 1px solid #3a4553;
+            border-radius: 5px;
+            color: #e0e6ed;
+            font-size: 14px;
+            margin-bottom: 15px;
+        }
+        
+        .tools-panel {
+            padding: 15px;
+            border-bottom: 1px solid #2a3441;
+        }
+        
+        .tool-btn {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 8px;
+            background: #2a3441;
+            border: 2px solid transparent;
+            border-radius: 5px;
+            color: #e0e6ed;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .tool-btn.active {
+            border-color: #00d4ff;
+            background: #1e2a3a;
+        }
+        
+        .portfolio-panel {
+            flex: 1;
+            padding: 15px;
+            overflow-y: auto;
+        }
+        
+        .panel-title {
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #00d4ff;
+        }
+        
+        .position-item {
+            background: #2a3441;
+            padding: 12px;
+            border-radius: 5px;
+            margin-bottom: 10px;
+        }
+        
+        .position-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+        }
+        
+        .position-pnl {
+            font-weight: bold;
+        }
+        
+        .trade-history {
+            margin-top: 20px;
+        }
+        
+        .history-item {
+            font-size: 12px;
+            padding: 8px;
+            border-bottom: 1px solid #2a3441;
+        }
+        
+        .controls {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(26, 35, 50, 0.9);
+            padding: 10px;
+            border-radius: 5px;
+            display: flex;
+            gap: 10px;
+        }
+        
+        .control-btn {
+            padding: 8px 12px;
+            background: #2a3441;
+            border: 1px solid #3a4553;
+            border-radius: 3px;
+            color: #e0e6ed;
+            cursor: pointer;
+        }
+        
+        .control-btn:hover {
+            background: #3a4553;
+        }
+        
+        .floating-pnl {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(26, 35, 50, 0.9);
+            padding: 15px;
+            border-radius: 5px;
+            font-size: 18px;
+            font-weight: bold;
+        }
+        
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #1a2332;
+        }
+        
+        ::webkit-scrollbar-thumb {
+            background: #3a4553;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo">📈 NASDAQ 100 PAPER TRADING</div>
+        <div class="warning-banner">⚠️ SIMULATED DATA - FOR EDUCATION ONLY</div>
+    </div>
+    
+    <div class="main-container">
+        <div class="chart-area">
+            <div class="controls">
+                <button class="control-btn" onclick="zoomIn()">Zoom In</button>
+                <button class="control-btn" onclick="zoomOut()">Zoom Out</button>
+                <button class="control-btn" onclick="resetZoom()">Reset</button>
+                <button class="control-btn" onclick="togglePause()">
+                    <span id="pauseText">Pause</span>
+                </button>
+            </div>
+            
+            <div class="floating-pnl" id="floatingPnl">
+                Total P&L: $0.00
+            </div>
+            
+            <canvas id="chartCanvas"></canvas>
+        </div>
+        
+        <div class="sidebar">
+            <div class="trading-panel">
+                <div class="price-display" id="currentPrice">15,842.50</div>
+                <div class="price-change" id="priceChange">+125.30 (+0.80%)</div>
+                
+                <div class="trade-buttons">
+                    <button class="btn btn-buy" onclick="placeOrder('BUY')">BUY</button>
+                    <button class="btn btn-sell" onclick="placeOrder('SELL')">SELL</button>
+                </div>
+                
+                <input type="number" class="position-size" id="positionSize" 
+                       placeholder="Position Size (shares)" value="10" min="1">
+            </div>
+            
+            <div class="tools-panel">
+                <div class="panel-title">Drawing Tools</div>
+                <button class="tool-btn" onclick="setTool('none')">📊 Pointer</button>
+                <button class="tool-btn active" onclick="setTool('line')">📈 Trend Line</button>
+                <button class="tool-btn" onclick="setTool('rectangle')">⬜ Rectangle</button>
+                <button class="tool-btn" onclick="clearDrawings()">🗑️ Clear All</button>
+            </div>
+            
+            <div class="portfolio-panel">
+                <div class="panel-title">Open Positions</div>
+                <div id="positionsList">
+                    <p style="color: #7f8c9a; font-size: 14px;">No open positions</p>
+                </div>
+                
+                <div class="trade-history">
+                    <div class="panel-title">Trade History</div>
+                    <div id="tradeHistory">
+                        <p style="color: #7f8c9a; font-size: 14px;">No trades yet</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global State
+        const state = {
+            data: [],
+            currentIndex: 0,
+            isPaused: false,
+            currentTool: 'line',
+            zoom: 1,
+            offset: 0,
+            drawings: [],
+            isDrawing: false,
+            currentDrawing: null,
+            positions: [],
+            tradeHistory: [],
+            startingBalance: 100000,
+            currentBalance: 100000,
+            mousePos: { x: 0, y: 0 }
+        };
+
+        // Canvas Setup
+        const canvas = document.getElementById('chartCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        function resizeCanvas() {
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Generate Realistic Market Data
+        function generateMarketData() {
+            const data = [];
+            const basePrice = 15800;
+            const volatility = 0.015;
+            const trend = 0.0001; // Slight upward bias
+            let price = basePrice;
+            
+            // Trading sessions (market hours have more volatility)
+            const isMarketHours = (i) => {
+                const hour = (i / 60) % 24;
+                return hour >= 9.5 && hour <= 16; // 9:30 AM - 4:00 PM
+            };
+            
+            for (let i = 0; i < 10000; i++) {
+                const inMarketHours = isMarketHours(i);
+                const currentVolatility = inMarketHours ? volatility : volatility * 0.3;
+                
+                // Random walk with slight momentum
+                const momentum = data.length > 1 ? (data[data.length - 1].close - data[data.length - 2].close) * 0.1 : 0;
+                const randomWalk = (Math.random() - 0.5) * currentVolatility * price;
+                const trendComponent = trend * price;
+                
+                price += randomWalk + momentum + trendComponent;
+                
+                // Keep price realistic
+                price = Math.max(15000, Math.min(17000, price));
+                
+                const high = price + Math.random() * 50;
+                const low = price - Math.random() * 50;
+                
+                data.push({
+                    time: i,
+                    open: i === 0 ? price : data[data.length - 1].close,
+                    high,
+                    low,
+                    close: price,
+                    volume: Math.random() * 1000000 + 500000
+                });
+            }
+            
+            return data;
+        }
+
+        // Initialize Data
+        state.data = generateMarketData();
+        state.currentIndex = state.data.length - 500; // Start near end
+
+        // Drawing Functions
+        function setTool(tool) {
+            state.currentTool = tool;
+            document.querySelectorAll('.tool-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+
+        function clearDrawings() {
+            state.drawings = [];
+        }
+
+        // Chart Rendering
+        function renderChart() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            const visibleBars = Math.floor(200 / state.zoom);
+            const startIndex = Math.max(0, state.currentIndex - visibleBars);
+            const endIndex = state.currentIndex;
+            const visibleData = state.data.slice(startIndex, endIndex);
+            
+            if (visibleData.length < 2) return;
+            
+            // Find price range
+            let minPrice = Infinity;
+            let maxPrice = -Infinity;
+            visibleData.forEach(d => {
+                minPrice = Math.min(minPrice, d.low);
+                maxPrice = Math.max(maxPrice, d.high);
+            });
+            
+            const priceRange = maxPrice - minPrice;
+            const pricePadding = priceRange * 0.1;
+            minPrice -= pricePadding;
+            maxPrice += pricePadding;
+            
+            // Draw grid
+            ctx.strokeStyle = '#2a3441';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= 5; i++) {
+                const y = (canvas.height / 5) * i;
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+                ctx.stroke();
+            }
+            
+            // Draw candles
+            const barWidth = (canvas.width / visibleBars) * 0.8;
+            visibleData.forEach((d, i) => {
+                const x = (i / visibleBars) * canvas.width;
+                const yOpen = ((maxPrice - d.open) / (maxPrice - minPrice)) * canvas.height;
+                const yHigh = ((maxPrice - d.high) / (maxPrice - minPrice)) * canvas.height;
+                const yLow = ((maxPrice - d.low) / (maxPrice - minPrice)) * canvas.height;
+                const yClose = ((maxPrice - d.close) / (maxPrice - minPrice)) * canvas.height;
+                
+                const isGreen = d.close >= d.open;
+                ctx.strokeStyle = isGreen ? '#00c897' : '#ff4757';
+                ctx.fillStyle = isGreen ? '#00c897' : '#ff4757';
+                
+                // Wick
+                ctx.beginPath();
+                ctx.moveTo(x, yHigh);
+                ctx.lineTo(x, yLow);
+                ctx.stroke();
+                
+                // Body
+                ctx.fillRect(x - barWidth / 2, Math.min(yOpen, yClose), barWidth, Math.abs(yClose - yOpen));
+            });
+            
+            // Draw existing drawings
+            state.drawings.forEach(drawing => {
+                if (drawing.type === 'line') {
+                    ctx.strokeStyle = '#00d4ff';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(drawing.x1, drawing.y1);
+                    ctx.lineTo(drawing.x2, drawing.y2);
+                    ctx.stroke();
+                } else if (drawing.type === 'rectangle') {
+                    ctx.strokeStyle = '#ffd700';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(
+                        Math.min(drawing.x1, drawing.x2),
+                        Math.min(drawing.y1, drawing.y2),
+                        Math.abs(drawing.x2 - drawing.x1),
+                        Math.abs(drawing.y2 - drawing.y1)
+                    );
+                }
+            });
+            
+            // Draw current drawing
+            if (state.isDrawing && state.currentDrawing) {
+                const d = state.currentDrawing;
+                ctx.strokeStyle = state.currentTool === 'line' ? '#00d4ff' : '#ffd700';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([5, 5]);
+                
+                if (d.type === 'line') {
+                    ctx.beginPath();
+                    ctx.moveTo(d.x1, d.y1);
+                    ctx.lineTo(state.mousePos.x, state.mousePos.y);
+                    ctx.stroke();
+                } else if (d.type === 'rectangle') {
+                    const x = Math.min(d.x1, state.mousePos.x);
+                    const y = Math.min(d.y1, state.mousePos.y);
+                    const w = Math.abs(state.mousePos.x - d.x1);
+                    const h = Math.abs(state.mousePos.y - d.y1);
+                    ctx.strokeRect(x, y, w, h);
+                }
+                
+                ctx.setLineDash([]);
+            }
+            
+            // Draw price labels
+            ctx.fillStyle = '#7f8c9a';
+            ctx.font = '12px sans-serif';
+            for (let i = 0; i <= 5; i++) {
+                const price = maxPrice - (priceRange + pricePadding * 2) * (i / 5);
+                const y = (canvas.height / 5) * i;
+                ctx.fillText(price.toFixed(2), 5, y + 4);
+            }
+        }
+
+        // Mouse Events
+        canvas.addEventListener('mousedown', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            if (state.currentTool === 'line' || state.currentTool === 'rectangle') {
+                state.isDrawing = true;
+                state.currentDrawing = {
+                    type: state.currentTool,
+                    x1: x,
+                    y1: y,
+                    x2: x,
+                    y2: y
+                };
+            }
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            state.mousePos = {
+                x: e.clientX - rect.left,
+                y: e.clientY - rect.top
+            };
+        });
+
+        canvas.addEventListener('mouseup', (e) => {
+            if (state.isDrawing && state.currentDrawing) {
+                state.currentDrawing.x2 = state.mousePos.x;
+                state.currentDrawing.y2 = state.mousePos.y;
+                state.drawings.push(state.currentDrawing);
+                state.isDrawing = false;
+                state.currentDrawing = null;
+            }
+        });
+
+        // Trading Functions
+        function placeOrder(side) {
+            const currentData = state.data[state.currentIndex];
+            const price = currentData.close;
+            const size = parseInt(document.getElementById('positionSize').value) || 10;
+            const cost = price * size;
+            
+            if (cost > state.currentBalance && side === 'BUY') {
+                alert(`Insufficient balance! Need $${cost.toFixed(2)}, have $${state.currentBalance.toFixed(2)}`);
+                return;
+            }
+            
+            const position = {
+                id: Date.now(),
+                side,
+                entryPrice: price,
+                size,
+                timestamp: state.currentIndex,
+                currentPrice: price,
+                pnl: 0
+            };
+            
+            if (side === 'BUY') {
+                state.currentBalance -= cost;
+            } else {
+                state.currentBalance += cost; // Short selling credit
+            }
+            
+            state.positions.push(position);
+            updatePortfolio();
+            
+            // Add to trade history
+            state.tradeHistory.unshift({
+                side,
+                price,
+                size,
+                time: new Date().toLocaleTimeString(),
+                type: 'OPEN'
+            });
+            updateTradeHistory();
+        }
+
+        function closePosition(positionId) {
+            const positionIndex = state.positions.findIndex(p => p.id === positionId);
+            if (positionIndex === -1) return;
+            
+            const position = state.positions[positionIndex];
+            const currentData = state.data[state.currentIndex];
+            const exitPrice = currentData.close;
+            
+            const pnl = position.side === 'BUY' 
+                ? (exitPrice - position.entryPrice) * position.size
+                : (position.entryPrice - exitPrice) * position.size;
+            
+            state.currentBalance += position.size * exitPrice + pnl;
+            state.positions.splice(positionIndex, 1);
+            
+            // Add to trade history
+            state.tradeHistory.unshift({
+                side: position.side,
+                price: exitPrice,
+                size: position.size,
+                time: new Date().toLocaleTimeString(),
+                type: 'CLOSE',
+                pnl: pnl.toFixed(2)
+            });
+            
+            updatePortfolio();
+            updateTradeHistory();
+            updateFloatingPnl();
+        }
+
+        function updatePortfolio() {
+            const positionsList = document.getElementById('positionsList');
+            
+            if (state.positions.length === 0) {
+                positionsList.innerHTML = '<p style="color: #7f8c9a; font-size: 14px;">No open positions</p>';
+                return;
+            }
+            
+            const currentData = state.data[state.currentIndex];
+            const currentPrice = currentData.close;
+            
+            positionsList.innerHTML = state.positions.map(pos => {
+                const pnl = pos.side === 'BUY' 
+                    ? (currentPrice - pos.entryPrice) * pos.size
+                    : (pos.entryPrice - currentPrice) * pos.size;
+                const pnlClass = pnl >= 0 ? 'positive' : 'negative';
+                
+                pos.currentPrice = currentPrice;
+                pos.pnl = pnl;
+                
+                return `
+                    <div class="position-item">
+                        <div class="position-header">
+                            <span><strong>${pos.side}</strong> ${pos.size} shares</span>
+                            <span class="position-pnl ${pnlClass}">$${pnl.toFixed(2)}</span>
+                        </div>
+                        <div style="font-size: 12px; color: #7f8c9a;">
+                            Entry: $${pos.entryPrice.toFixed(2)} | Current: $${currentPrice.toFixed(2)}
+                        </div>
+                        <button onclick="closePosition(${pos.id})" 
+                                style="margin-top: 8px; padding: 5px 10px; background: #ff4757; 
+                                       border: none; border-radius: 3px; color: white; cursor: pointer;">
+                            Close Position
+                        </button>
+                    </div>
+                `;
+            }).join('');
+            
+            updateFloatingPnl();
+        }
+
+        function updateFloatingPnl() {
+            const totalPnl = state.positions.reduce((sum, pos) => sum + pos.pnl, 0);
+            const pnlClass = totalPnl >= 0 ? 'positive' : 'negative';
+            document.getElementById('floatingPnl').innerHTML = 
+                `Total P&L: <span class="${pnlClass}">$${totalPnl.toFixed(2)}</span>`;
+        }
+
+        function updateTradeHistory() {
+            const historyDiv = document.getElementById('tradeHistory');
+            const recentTrades = state.tradeHistory.slice(0, 10);
+            
+            if (recentTrades.length === 0) {
+                historyDiv.innerHTML = '<p style="color: #7f8c9a; font-size: 14px;">No trades yet</p>';
+                return;
+            }
+            
+            historyDiv.innerHTML = recentTrades.map(trade => {
+                const pnlColor = trade.pnl ? (parseFloat(trade.pnl) >= 0 ? 'positive' : 'negative') : '';
+                return `
+                    <div class="history-item">
+                        <strong>${trade.type} ${trade.side}</strong> ${trade.size} @ $${trade.price.toFixed(2)}
+                        ${trade.pnl ? `<span class="${pnlColor}">P&L: $${trade.pnl}</span>` : ''}
+                        <div style="color: #7f8c9a;">${trade.time}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Controls
+        function zoomIn() {
+            state.zoom = Math.min(state.zoom * 1.2, 5);
+        }
+
+        function zoomOut() {
+            state.zoom = Math.max(state.zoom / 1.2, 0.5);
+        }
+
+        function resetZoom() {
+            state.zoom = 1;
+            state.offset = 0;
+        }
+
+        function togglePause() {
+            state.isPaused = !state.isPaused;
+            document.getElementById('pauseText').textContent = state.isPaused ? 'Resume' : 'Pause';
+        }
+
+        // Update price display
+        function updatePriceDisplay() {
+            const currentData = state.data[state.currentIndex];
+            const prevData = state.data[state.currentIndex - 1] || currentData;
+            const change = currentData.close - prevData.close;
+            const changePercent = (change / prevData.close) * 100;
+            
+            document.getElementById('currentPrice').textContent = currentData.close.toFixed(2);
+            
+            const changeElement = document.getElementById('priceChange');
+            const isPositive = change >= 0;
+            changeElement.textContent = 
+                `${isPositive ? '+' : ''}${change.toFixed(2)} (${isPositive ? '+' : ''}${changePercent.toFixed(2)}%)`;
+            changeElement.className = isPositive ? 'price-change positive' : 'price-change negative';
+        }
+
+        // Main animation loop
+        let lastTime = Date.now();
+        function animate() {
+            const now = Date.now();
+            const deltaTime = now - lastTime;
+            
+            if (!state.isPaused && deltaTime > 100) { // Update every 100ms
+                state.currentIndex++;
+                if (state.currentIndex >= state.data.length) {
+                    state.currentIndex = state.data.length - 500; // Loop back
+                }
+                
+                updatePriceDisplay();
+                updatePortfolio();
+                renderChart();
+                
+                lastTime = now;
+            } else if (deltaTime < 100) {
+                renderChart();
+            }
+            
+            requestAnimationFrame(animate);
+        }
+
+        // Initialize
+        updatePriceDisplay();
+        updatePortfolio();
+        updateTradeHistory();
+        animate();
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.key === ' ') togglePause();
+            if (e.key === 'b' || e.key === 'B') placeOrder('BUY');
+            if (e.key === 's' || e.key === 'S') placeOrder('SELL');
+        });
+    </script>
+</body>
+</html>
